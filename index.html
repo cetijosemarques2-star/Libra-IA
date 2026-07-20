@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reconhecimento de Libras com Banco de Dados</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@latest/dist/teachablemachine-pose.min.js"></script>
+
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 20px; background-color: #f4f4f9; }
+    #webcam-container { margin: 20px auto; }
+    .result { font-size: 2rem; font-weight: bold; color: #2e7d32; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+  <h1>Tradutor de Libras Automático</h1>
+  <div id="webcam-container"></div>
+  <div id="label-container" class="result">-</div>
+
+  <script>
+    // Link do modelo treinado (substitua pelo link gerado no Teachable Machine ou pasta local)
+    const URL_MODELO = "https://teachablemachine.withgoogle.com/models/SEU_MODELO_AQUI/";
+
+    let model, webcam, labelContainer, maxPredictions;
+
+    async function init() {
+        const modelURL = URL_MODELO + "model.json";
+        const metadataURL = URL_MODELO + "metadata.json";
+
+        // 1. Carrega o banco de dados/modelo treinado
+        model = await tmPose.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        // 2. Configura a câmera
+        webcam = new tmPose.Webcam(320, 240, true); 
+        await webcam.setup(); 
+        await webcam.play();
+        window.requestAnimationFrame(loop);
+
+        document.getElementById("webcam-container").appendChild(webcam.canvas);
+        labelContainer = document.getElementById("label-container");
+    }
+
+    async function loop() {
+        webcam.update();
+        await predict();
+        window.requestAnimationFrame(loop);
+    }
+
+    // 3. Consulta a IA para identificar qual letra é exibida na câmera
+    async function predict() {
+        const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+        const prediction = await model.predict(posenetOutput);
+
+        let melhorPalpite = "";
+        let maiorProbabilidade = 0;
+
+        for (let i = 0; i < maxPredictions; i++) {
+            if (prediction[i].probability > maiorProbabilidade) {
+                maiorProbabilidade = prediction[i].probability;
+                melhorPalpite = prediction[i].className;
+            }
+        }
+
+        // Exibe o resultado apenas se a IA tiver mais de 75% de certeza
+        if (maiorProbabilidade > 0.75) {
+            labelContainer.innerHTML = `${melhorPalpite} (${(maiorProbabilidade * 100).toFixed(0)}%)`;
+        } else {
+            labelContainer.innerHTML = "Reconhecendo...";
+        }
+    }
+
+    init();
+  </script>
+</body>
+</html>
